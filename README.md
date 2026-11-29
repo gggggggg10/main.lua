@@ -6,7 +6,6 @@ local player = Players.LocalPlayer
 
 -- ฟังก์ชันส่งคำสั่ง /e เข้าแชทอัตโนมัติ (รองรับทั้ง TextChatService ใหม่ และระบบแชทเก่า)
 local function sendChatCommand(cmd: string)
-	-- 1. ลองส่งผ่าน TextChatService (ระบบแชทใหม่ของ Roblox)
 	local sentViaNewChat = false
 	pcall(function()
 		if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
@@ -23,7 +22,6 @@ local function sendChatCommand(cmd: string)
 		return
 	end
 
-	-- 2. สำรอง: ส่งผ่านระบบแชทเก่า (SayMessageRequest)
 	pcall(function()
 		local chatEvents = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
 		local sayMsg = chatEvents and chatEvents:FindFirstChild("SayMessageRequest")
@@ -33,7 +31,6 @@ local function sendChatCommand(cmd: string)
 	end)
 end
 
--- หาที่วาง GUI ให้รองรับทั้ง Delta (CoreGui) และ PlayerGui
 local function getGuiParent()
 	local ok, cg = pcall(function()
 		return game:GetService("CoreGui")
@@ -53,7 +50,6 @@ end
 
 local parentGui = getGuiParent()
 
--- ลบตัวเก่าถ้าเคยรันซ้ำ
 local oldGui = parentGui:FindFirstChild("Joshjozo_GUI")
 if oldGui then
 	oldGui:Destroy()
@@ -69,13 +65,13 @@ screenGui.Parent = parentGui
 local toggleIcon = Instance.new("TextButton")
 toggleIcon.Name = "ToggleIcon"
 toggleIcon.Size = UDim2.new(0, 56, 0, 36)
-toggleIcon.Position = UDim2.new(0, 16, 0.5, -155)
-toggleIcon.BackgroundColor3 = Color3.fromRGB(0, 220, 235) -- สีไซแอน
+toggleIcon.Position = UDim2.new(0, 16, 0.5, -170)
+toggleIcon.BackgroundColor3 = Color3.fromRGB(255, 0, 128) -- สีชมพูเข้มฉูดฉาด
 toggleIcon.BorderSizePixel = 2
 toggleIcon.BorderColor3 = Color3.fromRGB(255, 255, 255) -- กรอบสีขาวเหลี่ยม
 toggleIcon.Text = "xxx"
 toggleIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleIcon.TextStrokeTransparency = 0.5
+toggleIcon.TextStrokeTransparency = 0.35
 toggleIcon.Font = Enum.Font.GothamBold
 toggleIcon.TextSize = 16
 toggleIcon.Draggable = true
@@ -85,9 +81,9 @@ toggleIcon.Parent = screenGui
 -- หน้าต่างหลัก Joshjozo GUI
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 210, 0, 265)
-mainFrame.Position = UDim2.new(0, 16, 0.5, -110)
-mainFrame.BackgroundColor3 = Color3.fromRGB(0, 220, 235) -- พื้นหลังสีไซแอน
+mainFrame.Size = UDim2.new(0, 210, 0, 302)
+mainFrame.Position = UDim2.new(0, 16, 0.5, -125)
+mainFrame.BackgroundColor3 = Color3.fromRGB(240, 0, 120) -- พื้นหลังสีชมพูเข้มฉูดฉาด
 mainFrame.BorderSizePixel = 3
 mainFrame.BorderColor3 = Color3.fromRGB(255, 255, 255) -- กรอบสีขาวเหลี่ยม
 mainFrame.Visible = true
@@ -100,17 +96,17 @@ local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "Title"
 titleLabel.Size = UDim2.new(1, 0, 0, 34)
 titleLabel.Position = UDim2.new(0, 0, 0, 0)
-titleLabel.BackgroundColor3 = Color3.fromRGB(0, 185, 200)
+titleLabel.BackgroundColor3 = Color3.fromRGB(205, 0, 102)
 titleLabel.BorderSizePixel = 2
 titleLabel.BorderColor3 = Color3.fromRGB(255, 255, 255)
 titleLabel.Text = "Joshjozo GUI"
 titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLabel.TextStrokeTransparency = 0.45
+titleLabel.TextStrokeTransparency = 0.35
 titleLabel.Font = Enum.Font.GothamBold
 titleLabel.TextSize = 16
 titleLabel.Parent = mainFrame
 
--- พื้นที่วางปุ่มทั้ง 6 ปุ่ม
+-- พื้นที่วางปุ่ม
 local buttonContainer = Instance.new("Frame")
 buttonContainer.Name = "Buttons"
 buttonContainer.Size = UDim2.new(1, -16, 1, -46)
@@ -124,7 +120,7 @@ listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Parent = buttonContainer
 
--- รายการปุ่มทั้ง 6 ปุ่มตามลำดับ
+-- รายการปุ่มทั้งหมด (7 ปุ่ม)
 local commands = {
 	{ Label = "/e wave", Cmd = "/e wave" },
 	{ Label = "/e point", Cmd = "/e point" },
@@ -132,6 +128,7 @@ local commands = {
 	{ Label = "/e dance1", Cmd = "/e dance1" },
 	{ Label = "/e dance2", Cmd = "/e dance2" },
 	{ Label = "/e dance3", Cmd = "/e dance3" },
+	{ Label = "/e laugh", Cmd = "/e laugh" },
 }
 
 for index, item in ipairs(commands) do
@@ -139,12 +136,12 @@ for index, item in ipairs(commands) do
 	btn.Name = "Btn_" .. index
 	btn.LayoutOrder = index
 	btn.Size = UDim2.new(1, 0, 0, 31)
-	btn.BackgroundColor3 = Color3.fromRGB(0, 175, 190)
+	btn.BackgroundColor3 = Color3.fromRGB(255, 16, 140)
 	btn.BorderSizePixel = 2
 	btn.BorderColor3 = Color3.fromRGB(255, 255, 255) -- กรอบสีขาวเหลี่ยม
 	btn.Text = item.Label
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.TextStrokeTransparency = 0.5
+	btn.TextStrokeTransparency = 0.35
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 14
 	btn.Parent = buttonContainer
