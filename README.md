@@ -3,151 +3,175 @@ local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 
-local EmoteList = {
-	["Emote 1"] = "134737246939931",
-	["Caramelldansen R6"] = "92900132509399",
-	["Classic /e dance"] = "97269510001529",
-	["e"] = "102625716057964",
-	["R6 e"] = "106004883683886",
-	["Low Cortisol R6"] = "136905489425359",
-}
-
 local emoteConfig = {
-	Looped = true,
 	Speed = 1.0,
-	Weight = 1.0,
 	StopWhenMoving = true,
-	ForceOverride = true,
 }
 
-local currentTrack = nil
-local currentEmoteName = nil
-local moveConn = nil
-local keepAliveConn = nil
+local activeEmote = nil
+local animConn = nil
+local elapsed = 0
 
-local function getRig()
-	local char = player.Character
-	if not char then
-		return nil, nil, nil
+local function getR6Joints(char)
+	local torso = char and char:FindFirstChild("Torso")
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	local rootJoint = rootPart and rootPart:FindFirstChild("RootJoint")
+	if not torso or not rootJoint then
+		return nil
 	end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum then
-		return char, nil, nil
-	end
-	local anim = hum:FindFirstChildOfClass("Animator")
-	if not anim then
-		anim = Instance.new("Animator")
-		anim.Parent = hum
-	end
-	return char, hum, anim
+
+	return {
+		RootJoint = rootJoint,
+		Neck = torso:FindFirstChild("Neck"),
+		LeftShoulder = torso:FindFirstChild("Left Shoulder"),
+		RightShoulder = torso:FindFirstChild("Right Shoulder"),
+		LeftHip = torso:FindFirstChild("Left Hip"),
+		RightHip = torso:FindFirstChild("Right Hip"),
+	}
 end
 
-local function clearLoopConns()
-	if moveConn then
-		moveConn:Disconnect()
-		moveConn = nil
+local function resetJoints(joints)
+	if not joints then
+		return
 	end
-	if keepAliveConn then
-		keepAliveConn:Disconnect()
-		keepAliveConn = nil
-	end
-end
-
-local function stopCurrentEmote()
-	clearLoopConns()
-	if currentTrack then
-		pcall(function()
-			currentTrack:Stop(0)
-			currentTrack:Destroy()
-		end)
-		currentTrack = nil
-	end
-	currentEmoteName = nil
-end
-
-local function stopOtherTracks(animator, keepTrack)
-	for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
-		if t ~= keepTrack then
-			pcall(function()
-				t:Stop(0)
-			end)
+	for _, joint in pairs(joints) do
+		if joint and joint:IsA("Motor6D") then
+			joint.Transform = CFrame.identity
 		end
 	end
 end
 
-local function playEmoteByName(emoteName)
-	local rawId = EmoteList[emoteName]
-	if not rawId then
-		warn("ไม่พบท่า: " .. tostring(emoteName))
-		return
+local function stopEmote()
+	if animConn then
+		animConn:Disconnect()
+		animConn = nil
 	end
-
-	local _, humanoid, animator = getRig()
-	if not humanoid or not animator then
-		warn("ยังหา Humanoid หรือ Animator ไม่เจอ")
-		return
+	local char = player.Character
+	if char then
+		resetJoints(getR6Joints(char))
 	end
+	activeEmote = nil
+	elapsed = 0
+end
 
-	if humanoid.RigType ~= Enum.HumanoidRigType.R6 then
-		warn("ตัวละครในแมพนี้ไม่ใช่ R6 (RigType = " .. tostring(humanoid.RigType) .. ")")
-		return
-	end
+local function applyPose(joints, emoteName, t)
+	local s = math.sin(t)
+	local c = math.cos(t)
+	local fastS = math.sin(t * 2)
 
-	stopCurrentEmote()
-	stopOtherTracks(animator, nil)
+	if emoteName == "Caramelldansen Style" then
+		if joints.RootJoint then
+			joints.RootJoint.Transform = CFrame.new(0, math.abs(s) * 0.25, 0) * CFrame.Angles(0, c * 0.25, s * 0.12)
+		end
+		if joints.Neck then
+			joints.Neck.Transform = CFrame.Angles(0, -c * 0.25, -s * 0.12)
+		end
+		if joints.LeftShoulder then
+			joints.LeftShoulder.Transform = CFrame.new(0, 0.2, 0) * CFrame.Angles(math.rad(-135), 0, math.rad(-20 + s * 25))
+		end
+		if joints.RightShoulder then
+			joints.RightShoulder.Transform = CFrame.new(0, 0.2, 0) * CFrame.Angles(math.rad(-135), 0, math.rad(20 - s * 25))
+		end
+		if joints.LeftHip then
+			joints.LeftHip.Transform = CFrame.Angles(s * 0.35, 0, math.rad(8))
+		end
+		if joints.RightHip then
+			joints.RightHip.Transform = CFrame.Angles(-s * 0.35, 0, math.rad(-8))
+		end
 
-	local formattedId = string.match(rawId, "^rbxassetid://") and rawId or ("rbxassetid://" .. rawId)
+	elseif emoteName == "Classic Dance" then
+		if joints.RootJoint then
+			joints.RootJoint.Transform = CFrame.new(0, math.abs(fastS) * 0.18, 0) * CFrame.Angles(0, s * 0.35, 0)
+		end
+		if joints.Neck then
+			joints.Neck.Transform = CFrame.Angles(0, -s * 0.35, c * 0.1)
+		end
+		if joints.LeftShoulder then
+			joints.LeftShoulder.Transform = CFrame.Angles(math.rad(-75) + c * 0.45, 0, math.rad(-15))
+		end
+		if joints.RightShoulder then
+			joints.RightShoulder.Transform = CFrame.Angles(math.rad(-75) - c * 0.45, 0, math.rad(15))
+		end
+		if joints.LeftHip then
+			joints.LeftHip.Transform = CFrame.Angles(s * 0.45, 0, 0)
+		end
+		if joints.RightHip then
+			joints.RightHip.Transform = CFrame.Angles(-s * 0.45, 0, 0)
+		end
 
-	local animObj = Instance.new("Animation")
-	animObj.AnimationId = formattedId
-
-	local ok, track = pcall(function()
-		return animator:LoadAnimation(animObj)
-	end)
-	animObj:Destroy()
-
-	if not ok or not track then
-		warn("โหลดท่าไม่ติด (ID อาจติดสิทธิ์หรือใช้กับ R6 ไม่ได้): " .. tostring(track))
-		return
-	end
-
-	track.Priority = Enum.AnimationPriority.Action4
-	track.Looped = emoteConfig.Looped
-	track:Play(0.05, emoteConfig.Weight, emoteConfig.Speed)
-
-	currentTrack = track
-	currentEmoteName = emoteName
-
-	if emoteConfig.ForceOverride then
-		keepAliveConn = RunService.Heartbeat:Connect(function()
-			if not currentTrack or not currentTrack.IsPlaying then
-				return
-			end
-			for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
-				if t ~= currentTrack and t.Priority.Value <= currentTrack.Priority.Value then
-					pcall(function()
-						t:Stop(0)
-					end)
-				end
-			end
-		end)
-	end
-
-	if emoteConfig.StopWhenMoving then
-		moveConn = RunService.RenderStepped:Connect(function()
-			if humanoid.MoveDirection.Magnitude > 0.1 then
-				stopCurrentEmote()
-			end
-		end)
+	elseif emoteName == "Bounce Groove" then
+		if joints.RootJoint then
+			joints.RootJoint.Transform = CFrame.new(0, math.abs(s) * 0.3, 0) * CFrame.Angles(c * 0.1, s * 0.2, 0)
+		end
+		if joints.Neck then
+			joints.Neck.Transform = CFrame.Angles(-c * 0.15, -s * 0.2, s * 0.15)
+		end
+		if joints.LeftShoulder then
+			joints.LeftShoulder.Transform = CFrame.Angles(math.rad(-110) + s * 0.5, 0, math.rad(-25))
+		end
+		if joints.RightShoulder then
+			joints.RightShoulder.Transform = CFrame.Angles(math.rad(-110) - s * 0.5, 0, math.rad(25))
+		end
+		if joints.LeftHip then
+			joints.LeftHip.Transform = CFrame.Angles(-s * 0.3, 0, math.rad(10))
+		end
+		if joints.RightHip then
+			joints.RightHip.Transform = CFrame.Angles(s * 0.3, 0, math.rad(-10))
+		end
 	end
 end
 
-local function toggleEmote(emoteName)
-	if currentEmoteName == emoteName and currentTrack then
-		stopCurrentEmote()
-	else
-		playEmoteByName(emoteName)
+local function toggleJointEmote(emoteName)
+	if activeEmote == emoteName then
+		stopEmote()
+		return
 	end
+
+	stopEmote()
+
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum then
+		warn("ไม่พบ Character หรือ Humanoid")
+		return
+	end
+
+	if hum.RigType ~= Enum.HumanoidRigType.R6 then
+		warn("ตัวละครในแมพนี้ไม่ใช่ R6")
+		return
+	end
+
+	local joints = getR6Joints(char)
+	if not joints then
+		warn("ไม่พบข้อต่อ Motor6D ของ R6 (Torso / RootJoint)")
+		return
+	end
+
+	activeEmote = emoteName
+	elapsed = 0
+
+	animConn = RunService.RenderStepped:Connect(function(dt)
+		local currentChar = player.Character
+		local currentHum = currentChar and currentChar:FindFirstChildOfClass("Humanoid")
+		if not currentChar or not currentHum or currentHum.Health <= 0 then
+			stopEmote()
+			return
+		end
+
+		if emoteConfig.StopWhenMoving and currentHum.MoveDirection.Magnitude > 0.1 then
+			stopEmote()
+			return
+		end
+
+		local currentJoints = getR6Joints(currentChar)
+		if not currentJoints then
+			stopEmote()
+			return
+		end
+
+		elapsed += dt * 6 * emoteConfig.Speed
+		applyPose(currentJoints, emoteName, elapsed)
+	end)
 end
 
 local function getGuiParent()
@@ -167,61 +191,64 @@ local function getGuiParent()
 	return player:WaitForChild("PlayerGui")
 end
 
-local function buildUI()
+local function buildJointUI()
 	local parentGui = getGuiParent()
-	local old = parentGui:FindFirstChild("ZaaR6EmoteForceUI")
+	local old = parentGui:FindFirstChild("ZaaR6JointEmoteUI")
 	if old then
 		old:Destroy()
 	end
 
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "ZaaR6EmoteForceUI"
+	gui.Name = "ZaaR6JointEmoteUI"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = parentGui
 
 	local toggleBtn = Instance.new("TextButton")
-	toggleBtn.Size = UDim2.new(0, 96, 0, 34)
-	toggleBtn.Position = UDim2.new(0, 12, 0.5, -120)
-	toggleBtn.Text = "Emotes R6"
-	toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+	toggleBtn.Size = UDim2.new(0, 110, 0, 34)
+	toggleBtn.Position = UDim2.new(0, 12, 0.5, -130)
+	toggleBtn.Text = "R6 Joint Menu"
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
 	toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	toggleBtn.Parent = gui
 
-	local frame = Instance.new("ScrollingFrame")
-	frame.Size = UDim2.new(0, 200, 0, 220)
-	frame.Position = UDim2.new(0, 12, 0.5, -80)
-	frame.Visible = true
-	frame.CanvasSize = UDim2.new(0, 0, 0, 0)
-	frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	frame.ScrollBarThickness = 4
-	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
-	frame.Parent = gui
+	local panel = Instance.new("Frame")
+	panel.Size = UDim2.new(0, 195, 0, 155)
+	panel.Position = UDim2.new(0, 12, 0.5, -90)
+	panel.Visible = true
+	panel.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+	panel.Parent = gui
 
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
-	layout.Parent = frame
+	layout.Parent = panel
 
 	toggleBtn.MouseButton1Click:Connect(function()
-		frame.Visible = not frame.Visible
+		panel.Visible = not panel.Visible
 	end)
 
-	for emoteName in pairs(EmoteList) do
+	local poses = {
+		"Caramelldansen Style",
+		"Classic Dance",
+		"Bounce Groove",
+	}
+
+	for _, poseName in ipairs(poses) do
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, -10, 0, 32)
-		btn.Text = emoteName
-		btn.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
+		btn.Size = UDim2.new(1, -10, 0, 34)
+		btn.Text = poseName
+		btn.BackgroundColor3 = Color3.fromRGB(50, 50, 64)
 		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		btn.Parent = frame
+		btn.Parent = panel
 
 		btn.MouseButton1Click:Connect(function()
-			toggleEmote(emoteName)
+			toggleJointEmote(poseName)
 		end)
 	end
 end
 
-buildUI()
+buildJointUI()
 
 player.CharacterAdded:Connect(function()
-	stopCurrentEmote()
+	stopEmote()
 end)
